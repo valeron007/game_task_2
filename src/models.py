@@ -1,9 +1,9 @@
 import sqlalchemy.orm as orm
 import uuid
-import datetime
+import csv
 from sqlalchemy import Column, Integer, String, ForeignKey, UUID, Date, Boolean
 from typing import List
-from datetime import datetime as date
+from sqlalchemy.orm.collections import attribute_keyed_dict
 
 class Base(orm.DeclarativeBase): pass
 
@@ -26,11 +26,24 @@ class Player(Base):
     )
     
     level_associations: orm.Mapped[List["PlayerLevel"]] = orm.relationship(
-        back_populates="player"
+        back_populates="player",
+        collection_class=attribute_keyed_dict("is_complete"),
     )
 
-    def unloading_csv(self, db):
-        players = db.query(LevelPrize).all()
+    def export_csv(self, db):
+        players = db.query(Player.id, Player.name, Level.title, PlayerLevel.is_completed, Prize.title)\
+        .join(Player.levels)\
+        .join(PlayerLevel)\
+        .join(Player.prizes)\
+        .filter(Player.id == PlayerLevel.player_id)\
+        .all()
+
+
+        with open('export.csv', 'w') as file:
+            outcsv = csv.writer(file, delimiter=',',quotechar='"', quoting = csv.QUOTE_MINIMAL)
+
+            for player in players:    
+                outcsv.writerow(player)
 
     def create(self, db):
         db.add(self)
